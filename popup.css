@@ -117,6 +117,9 @@ kbd {
 .settings { display: grid; gap: 10px; }
 .back { justify-self: start; padding: 4px 10px; }
 .settings .stack { display: grid; gap: 4px; color: var(--muted); }
+.lang-voices { display: grid; gap: 6px; }
+.lang-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; color: var(--fg); }
+.lang-row select:disabled { opacity: 0.7; }
 .slider-row {
   display: grid;
   grid-template-columns: 58px 1fr 44px;

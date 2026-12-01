@@ -269,51 +269,52 @@
   // ---------------- speech engine (Firefox) ----------------
   // Chrome speaks from the background with chrome.tts. Firefox has no chrome.tts, so the
   // top frame speaks one item at a time with speechSynthesis and reports "ttsItemEnd";
-  // the player in background.js decides what comes next.
+  // the player in background.js decides what comes next. Voice choice: voices.js.
 
-  const speech = { token: null };
+  const speech = { token: null, timer: null };
 
-  const baseLang = (l) => {
-    const b = (l || "").toLowerCase().split(/[-_]/)[0];
-    return b === "iw" ? "he" : b;
-  };
-
-  function pickPageVoice(preferredName, lang, autoLang) {
-    const voices = speechSynthesis.getVoices().filter((v) => v.localService);
-    if (!voices.length) return null;
-    const preferred = voices.find((v) => v.name === preferredName);
-    if (autoLang && lang) {
-      if (preferred && baseLang(preferred.lang) === lang) return preferred;
-      const match = voices.find((v) => baseLang(v.lang) === lang);
-      if (match) return match;
-      send({ type: "missingVoice", lang }); // no installed voice for this language
-    }
-    return preferred || voices.find((v) => baseLang(v.lang) === "en") || voices[0];
+  function pageVoices() {
+    return speechSynthesis
+      .getVoices()
+      .filter((v) => v.localService)
+      .map((v) => ({ name: v.name, lang: v.lang, v }));
   }
 
   function ttsStop() {
     speech.token = null;
+    clearTimeout(speech.timer);
     speechSynthesis.cancel();
   }
 
-  function ttsItem({ parts, settings, token }) {
-    speechSynthesis.cancel();
+  // Parts are spoken one after another, with a short pause when the language changes.
+  function ttsItem({ parts, speaker, settings, token, gap }) {
+    ttsStop();
     speech.token = token;
-    parts.forEach((part, i) => {
+    const voices = pageVoices();
+    let i = 0;
+    const speakNext = () => {
+      if (speech.token !== token) return; // stopped or replaced meanwhile
+      const part = parts[i];
+      const { voice, pitch, missing } = resolveVoice(voices, settings, part.lang, speaker);
+      if (missing) send({ type: "missingVoice", lang: missing });
       const u = new SpeechSynthesisUtterance(part.text);
-      const voice = pickPageVoice(settings.voiceName, part.lang, settings.autoLang);
-      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      if (voice) { u.voice = voice.v; u.lang = voice.lang; }
       u.rate = settings.rate;
       u.volume = settings.volume;
-      if (i === parts.length - 1) {
-        u.onend = u.onerror = () => {
-          if (speech.token !== token) return; // stopped or replaced meanwhile
+      u.pitch = pitch;
+      u.onend = u.onerror = () => {
+        if (speech.token !== token) return;
+        i++;
+        if (i >= parts.length) {
           speech.token = null;
           send({ type: "ttsItemEnd", token });
-        };
-      }
+          return;
+        }
+        speech.timer = setTimeout(speakNext, parts[i].lang !== parts[i - 1].lang ? gap || 0 : 0);
+      };
       speechSynthesis.speak(u);
-    });
+    };
+    speakNext();
   }
 
   // ---------------- messages ----------------

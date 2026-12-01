@@ -1,5 +1,8 @@
 const ext = globalThis.browser || globalThis.chrome;
-const DEFAULTS = { voiceName: "", rate: 1, volume: 1, liveOnlyNew: true, backlog: 5, autoLang: true, skipNav: true };
+const DEFAULTS = {
+  voiceName: "", rate: 1, volume: 1, liveOnlyNew: true, backlog: 5, autoLang: true, skipNav: true,
+  langVoices: {}, chatVoices: false,
+};
 const $ = (id) => document.getElementById(id);
 
 // Local voices as [{ name, lang }]. Chrome: chrome.tts. Firefox: speechSynthesis.
@@ -60,6 +63,7 @@ async function loadSettings() {
   $("liveOnlyNew").checked = s.liveOnlyNew;
   $("autoLang").checked = s.autoLang;
   $("skipNav").checked = s.skipNav;
+  $("chatVoices").checked = s.chatVoices;
   for (const [id, cfg] of Object.entries(SLIDERS)) {
     const v = cfg.toUi(s[cfg.key]);
     $(id).value = v;
@@ -83,9 +87,46 @@ async function loadSettings() {
   }
   for (const v of local) sel.append(new Option(`${v.name} (${v.lang || "?"})`, v.name));
   sel.value = local.some((v) => v.name === s.voiceName) ? s.voiceName : local[0].name;
+  renderLangVoices(local, s);
+}
+
+// One row per installed language: pick which voice reads that language.
+function renderLangVoices(local, s) {
+  const byLang = new Map();
+  for (const v of local) {
+    const l = baseLang(v.lang);
+    if (!byLang.has(l)) byLang.set(l, []);
+    byLang.get(l).push(v);
+  }
+  let names = null;
+  try { names = new Intl.DisplayNames(["en"], { type: "language" }); } catch (_) {}
+  const langs = [...byLang.keys()].sort((a, b) => (a === "en" ? -1 : b === "en" ? 1 : a.localeCompare(b)));
+  const langVoices = { ...(s.langVoices || {}) };
+
+  const rows = langs.map((lang) => {
+    const voices = byLang.get(lang);
+    const row = document.createElement("label");
+    row.className = "lang-row";
+    const name = document.createElement("span");
+    name.textContent = names?.of(lang) || lang;
+    const select = document.createElement("select");
+    for (const v of voices) select.append(new Option(v.name, v.name));
+    // current choice: saved for this language, else what the reader would use now
+    select.value = resolveVoice(voices, { ...s, autoLang: true, chatVoices: false }, lang, null).voice.name;
+    select.disabled = voices.length < 2;
+    select.title = voices.length < 2 ? "Only one voice is installed for this language" : "";
+    select.addEventListener("change", () => {
+      langVoices[lang] = select.value;
+      ext.storage.sync.set({ langVoices });
+    });
+    row.append(name, select);
+    return row;
+  });
+  $("langVoices").replaceChildren(...rows);
 }
 
 $("voice").addEventListener("change", (e) => ext.storage.sync.set({ voiceName: e.target.value }));
+$("chatVoices").addEventListener("change", (e) => ext.storage.sync.set({ chatVoices: e.target.checked }));
 $("liveOnlyNew").addEventListener("change", (e) => ext.storage.sync.set({ liveOnlyNew: e.target.checked }));
 $("autoLang").addEventListener("change", (e) => ext.storage.sync.set({ autoLang: e.target.checked }));
 $("skipNav").addEventListener("change", (e) => ext.storage.sync.set({ skipNav: e.target.checked }));

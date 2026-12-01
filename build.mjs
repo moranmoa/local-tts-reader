@@ -15,13 +15,13 @@ import { join } from "node:path";
 // Change this before the first Firefox upload - it is the add-on's permanent ID on AMO.
 const FIREFOX_ID = "local-tts-reader@local-tts.addon";
 
-const FILES = ["background.js", "content.js", "popup.html", "popup.css", "popup.js", "icons"];
+const FILES = ["voices.js", "background.js", "content.js", "popup.html", "popup.css", "popup.js", "icons"];
 const base = JSON.parse(readFileSync("manifest.json", "utf8"));
 
 function firefoxManifest(m) {
   const f = structuredClone(m);
   f.permissions = f.permissions.filter((p) => p !== "tts"); // Firefox has no chrome.tts
-  f.background = { scripts: ["background.js"] }; // Firefox uses event pages, not service workers
+  f.background = { scripts: ["voices.js", "background.js"] }; // Firefox uses event pages, not service workers
   f.browser_specific_settings = {
     gecko: {
       id: FIREFOX_ID,

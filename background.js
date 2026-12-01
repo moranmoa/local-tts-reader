@@ -8,10 +8,18 @@
 // language is detected offline (i18n.detectLanguage + script), and a local voice for that
 // language is used when one is installed.
 
+// voices.js (baseLang, resolveVoice, speakerOf) is shared with content.js and popup.js.
+if (typeof resolveVoice !== "function" && typeof importScripts === "function") importScripts("voices.js");
+
 const ext = globalThis.browser || globalThis.chrome;
 const HAS_EXT_TTS = !!(ext.tts && ext.tts.speak);
 
-const DEFAULTS = { voiceName: "", rate: 1, volume: 1, liveOnlyNew: true, backlog: 5, autoLang: true, skipNav: true };
+const DEFAULTS = {
+  voiceName: "", rate: 1, volume: 1, liveOnlyNew: true, backlog: 5, autoLang: true, skipNav: true,
+  langVoices: {},   // { he: "Microsoft Asaf", en: "Microsoft Zira", ... } voice per language
+  chatVoices: false, // live chat: a different voice/pitch for each user
+};
+const LANG_GAP_MS = 100; // pause when the next part is in another language
 const CHUNK_MAX = 220;
 
 // ---------- settings ----------
@@ -27,11 +35,6 @@ async function getSettings() {
 }
 
 // ---------- language ----------
-
-const baseLang = (l) => {
-  const b = (l || "").toLowerCase().split(/[-_]/)[0];
-  return b === "iw" ? "he" : b; // CLD reports Hebrew as "iw"
-};
 
 // Letter -> script group. Neutral characters (spaces, digits, punctuation, emoji) return null.
 const SCRIPT_TESTS = [
@@ -75,20 +78,6 @@ async function detectCld(text) {
   return null;
 }
 
-// voices: [{ name, lang }]. Returns { voice, missing } - missing = detected language with no installed voice.
-function resolveVoice(voices, preferredName, lang, autoLang) {
-  if (!voices.length) return { voice: null, missing: null };
-  const preferred = voices.find((v) => v.name === preferredName);
-  const fallback = preferred || voices.find((v) => baseLang(v.lang) === "en") || voices[0];
-  if (autoLang && lang) {
-    if (preferred && baseLang(preferred.lang) === lang) return { voice: preferred, missing: null };
-    const match = voices.find((v) => baseLang(v.lang) === lang);
-    if (match) return { voice: match, missing: null };
-    return { voice: fallback, missing: lang };
-  }
-  return { voice: fallback, missing: null };
-}
-
 function reportMissingVoice(lang) {
   ext.storage.local.set({ missingVoice: { lang, at: Date.now() } }).catch(() => {});
 }
@@ -104,7 +93,8 @@ function getLocalVoices() {
 // ---------- text -> items ----------
 // An "item" is one paragraph (or a piece of a long one, or one chat message). The popup lists
 // items, and back / forward / click-to-jump move between them.
-// item = { text, parts: [{ text, lang }] } - parts split mixed scripts (English name + Hebrew text).
+// item = { text, parts: [{ text, lang }], speaker } - parts split mixed scripts (English name +
+// Hebrew text); speaker = chat author (live chat only).
 
 function cleanText(text) {
   return (text || "")
@@ -168,36 +158,53 @@ async function makeItems(text, autoLang, chunk) {
     ctx.latinLang = latinText ? await detectCld(latinText.slice(0, 1000)) : null;
   }
   const items = [];
-  for (const p of pieces) items.push({ text: p, parts: await partsOf(p, ctx) });
+  const speaker = chunk ? null : speakerOf(text);
+  for (const p of pieces) items.push({ text: p, parts: await partsOf(p, ctx), speaker });
   return items;
 }
 
 // ---------- output: speaks one item, calls onDone when it finished ----------
 
 const output = {
-  // Chrome: chrome.tts from here.
-  async speakChrome(item, settings, onDone) {
+  // Chrome: chrome.tts from here. Parts are spoken one after another; between parts in
+  // different languages there is a short pause. isCurrent() turns false when interrupted.
+  async speakChrome(item, settings, onDone, isCurrent) {
     const voices = await getLocalVoices();
     if (!voices.length) throw new Error("No local voices installed.");
-    item.parts.forEach((part, i) => {
-      const { voice, missing } = resolveVoice(voices, settings.voiceName, part.lang, settings.autoLang);
-      if (missing) reportMissingVoice(missing);
-      const last = i === item.parts.length - 1;
-      ext.tts.speak(part.text, {
-        voiceName: voice.name,
+    const plan = item.parts.map((part) => {
+      const r = resolveVoice(voices, settings, part.lang, item.speaker);
+      if (r.missing) reportMissingVoice(r.missing);
+      return { ...part, ...r };
+    });
+    let i = 0;
+    const speakNext = () => {
+      if (!isCurrent()) return;
+      const p = plan[i];
+      ext.tts.speak(p.text, {
+        voiceName: p.voice.name,
         rate: settings.rate,
         volume: settings.volume,
-        enqueue: i > 0, // first part interrupts anything still playing
+        pitch: p.pitch,
+        enqueue: i > 0, // the first part interrupts anything still playing
         onEvent: (e) => {
-          if (last && (e.type === "end" || e.type === "error")) onDone();
+          if (e.type !== "end" && e.type !== "error") return;
+          i++;
+          if (i >= plan.length) return onDone();
+          const gap = plan[i].lang !== plan[i - 1].lang ? LANG_GAP_MS : 0;
+          setTimeout(speakNext, gap);
         },
       });
-    });
+    };
+    speakNext();
   },
 
   // Firefox: the tab's top frame speaks with speechSynthesis and reports back ("ttsItemEnd").
   async speakFirefox(item, settings, token, tabId) {
-    await ext.tabs.sendMessage(tabId, { type: "ttsItem", parts: item.parts, settings, token }, { frameId: 0 });
+    await ext.tabs.sendMessage(
+      tabId,
+      { type: "ttsItem", parts: item.parts, speaker: item.speaker, settings, token, gap: LANG_GAP_MS },
+      { frameId: 0 }
+    );
   },
 
   stop(tabId) {
@@ -280,7 +287,7 @@ async function schedule(prefer) {
   if (token !== audio.token) return; // interrupted meanwhile
   const done = () => queued(() => onItemEnd(tabId, token));
   try {
-    if (HAS_EXT_TTS) await output.speakChrome(item, settings, done);
+    if (HAS_EXT_TTS) await output.speakChrome(item, settings, done, () => token === audio.token);
     else await output.speakFirefox(item, settings, token, tabId);
   } catch (_) {
     if (token === audio.token) {
@@ -422,10 +429,10 @@ async function readText(text, tabId) {
 
 async function injectContent(tabId) {
   try {
-    await ext.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["content.js"] });
+    await ext.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["voices.js", "content.js"] });
   } catch (_) {
     // some frame refused injection; the top frame is enough to keep going
-    await ext.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ["content.js"] });
+    await ext.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ["voices.js", "content.js"] });
   }
 }
 

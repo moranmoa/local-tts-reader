@@ -69,6 +69,16 @@
       <span>Auto-detect language (uses an installed voice for it)</span>
     </label>
 
+    <div class="stack">
+      <span class="section-label">Voice per language</span>
+      <div id="langVoices" class="lang-voices"></div>
+    </div>
+
+    <label class="check" title="Each chat user gets their own voice (from the installed voices of the message's language) and pitch, the same every time.">
+      <input type="checkbox" id="chatVoices" />
+      <span>Live chat: a different voice for each user</span>
+    </label>
+
     <div class="slider-row">
       <label for="rate">Speed</label>
       <input type="range" id="rate" min="0.5" max="3" step="0.1" />
@@ -89,6 +99,7 @@
     <footer>Tip: select text and click the icon to read it. Alt+Shift+R reads selection, Alt+Shift+X stops.</footer>
   </section>
 
+  <script src="voices.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
