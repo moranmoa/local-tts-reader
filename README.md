@@ -14,12 +14,12 @@ All speech uses **local voices only**. No cloud TTS, no account, and nothing you
 ## Features
 
 - **Read selected text:** select text and click the toolbar icon, use the right-click menu, or press `Alt+Shift+R`.
-- **Read all:** reads the main text of the page, paragraph by paragraph.
+- **Read the whole page:** ▶ Play with an empty box reads the main text of the page, paragraph by paragraph.
 - **Read section:** pick any area of the page. Hover it, use `↑` / `↓` to grow or shrink the highlight, and click. On touch screens, tap the area and use the **Parent** / **Read this** buttons.
 - **Live chat mode:** only new messages are read as they arrive. When the chat is fast, a **backlog** setting keeps only the newest *N* waiting messages, so you stay current.
-- **Now reading panel:** shows the paragraphs or messages, highlights the one being read, and lets you click any of them to jump there. **⏮ / ⏭** go back or forward.
-- **Paste text to read:** for PDFs and browser-protected pages (where extensions are not allowed to run), paste the text into the popup. Line breaks from PDFs are joined back into sentences.
-- **Pause / Resume / Stop.** Stop keeps the list, so you can continue from any paragraph.
+- **One box, one Play button:** paste text into the box and press **▶ Play** to read it, or leave the box empty and **▶ Play** reads the whole page. While reading, the box shows the paragraphs: the current one is highlighted, click any paragraph to jump there, **⏮ / ⏭** go back or forward.
+- **PDFs and protected pages** (where browsers do not allow extensions to run): paste the text into the box. Line breaks from PDFs are joined back into sentences.
+- **▶ / ⏸** pauses and resumes; **■ Stop** stops and clears the box.
 - **A separate list per tab.** Tabs that read at the same time take turns on the single speech channel.
 - **Automatic language detection** for each message, done offline. Mixed text such as an English username followed by a Hebrew message is read with a matching voice for each part.
 - **Skip menus & navigation** (on by default): Read all leaves out menus, navigation bars and link lists. Turn it off if something you want is skipped.

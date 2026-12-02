@@ -21,44 +21,33 @@
   <!-- main view -->
   <main id="mainView">
     <div class="row3">
-      <button id="readAll" class="primary">▶ Read all</button>
-      <button id="stop">■ Stop</button>
-      <button id="pause" disabled>⏸ Pause</button>
+      <button id="play" class="primary" title="Read the text in the box below, or the whole page if the box is empty">▶ Play</button>
+      <button id="stop" title="Stop and clear">■ Stop</button>
+      <button id="readSection">⌖ Read section</button>
     </div>
 
-    <div class="row2">
-      <button id="readSection">⌖ Read section</button>
-      <label class="check" title="Read section: read only new messages as they arrive (live chat mode). Off = read the whole section first.">
-        <input type="checkbox" id="liveOnlyNew" />
-        <span>Live chat: new only</span>
-      </label>
-    </div>
+    <label class="check live-option" title="Read section: read only new messages as they arrive (live chat mode). Off = read the whole section first.">
+      <input type="checkbox" id="liveOnlyNew" />
+      <span>Live chat: new only</span>
+    </label>
     <div class="hint section-hint desktop-only">
-      Hover the chat, press <kbd>↑</kbd> / <kbd>↓</kbd> until the whole chat is highlighted, and click.
+      Read section: hover the chat, press <kbd>↑</kbd> / <kbd>↓</kbd> until the whole chat is highlighted, and click.
     </div>
     <div class="hint section-hint touch-only">
-      Tap the chat, then use <b>▲ Parent</b> until the whole chat is highlighted, and tap <b>✓ Read this</b>.
+      Read section: tap the chat, then use <b>▲ Parent</b> until the whole chat is highlighted, and tap <b>✓ Read this</b>.
     </div>
 
-    <details id="pasteBox" class="paste">
-      <summary>✎ Paste text to read <span class="hint">(PDFs, protected pages)</span></summary>
-      <textarea id="pasteText" rows="4" placeholder="Paste text here – e.g. select it in a PDF and press Ctrl+C"></textarea>
-      <div class="paste-actions">
-        <button id="readPasted">▶ Read text</button>
-        <button id="clearPasted">Clear</button>
-      </div>
-    </details>
-
+    <!-- One box: a text field when nothing is being read, the paragraph list while reading. -->
     <section class="now">
       <div class="now-head">
-        <span class="now-title">Now reading</span>
+        <span id="nowTitle" class="now-title">Text to read</span>
         <span id="position" class="position"></span>
-        <button id="prev" class="icon-btn" title="Previous paragraph" aria-label="Previous paragraph" disabled>⏮</button>
-        <button id="next" class="icon-btn" title="Next paragraph" aria-label="Next paragraph" disabled>⏭</button>
+        <button id="prev" class="icon-btn" title="Previous paragraph" aria-label="Previous paragraph" hidden>⏮</button>
+        <button id="next" class="icon-btn" title="Next paragraph" aria-label="Next paragraph" hidden>⏭</button>
       </div>
-      <div id="nowList" class="now-list" role="list">
-        <div class="now-empty">Nothing is being read. Click a paragraph here to jump to it.</div>
-      </div>
+      <textarea id="pasteText" class="now-edit" rows="6"
+        placeholder="Paste text here and press ▶ Play – or leave empty to read the whole page.&#10;(Works for PDFs too: select the text, Ctrl+C, paste here.)"></textarea>
+      <div id="nowList" class="now-list" role="list" hidden></div>
     </section>
     <label class="check now-option" title="Read all: leave out menus, navigation bars and link lists. Turn off if something you want is skipped.">
       <input type="checkbox" id="skipNav" />

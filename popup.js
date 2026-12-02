@@ -41,24 +41,19 @@ function isRestricted(err) {
 
 function restrictedMessage(err) {
   return isRestricted(err)
-    ? "This page can't be read directly (browser-protected page). Paste its text below."
+    ? "This page can't be read directly (browser-protected page). Paste its text in the box and press ▶."
     : err || "Something went wrong.";
 }
 
-// ---------- paste text (PDFs, protected pages) ----------
+// ---------- text field draft ----------
+// The text field keeps what was pasted while the popup is closed (this browser only).
 
-$("readPasted").addEventListener("click", async () => {
-  const text = $("pasteText").value.trim();
-  if (!text) return showError("Paste some text first.");
-  setStatus("Reading pasted text…");
-  const res = await send({ type: "readText", text, tabId: await getTabId() });
-  if (!res?.ok) showError(res?.error || "Something went wrong.");
-  refreshState();
-});
-$("clearPasted").addEventListener("click", () => {
-  $("pasteText").value = "";
-  $("pasteText").focus();
-});
+const DRAFT_KEY = "pasteDraft";
+try { $("pasteText").value = localStorage.getItem(DRAFT_KEY) || ""; } catch (_) {}
+function saveDraft() {
+  try { localStorage.setItem(DRAFT_KEY, $("pasteText").value); } catch (_) {}
+}
+$("pasteText").addEventListener("input", () => { saveDraft(); render(); });
 
 // ---------- sliders ----------
 
@@ -168,10 +163,32 @@ function showError(text) {
   errorUntil = Date.now() + 4000;
 }
 
-$("readAll").addEventListener("click", async () => {
-  setStatus("Reading page…");
-  const res = await send({ type: "readAll", tabId: await getTabId() });
-  if (!res?.ok) showError(restrictedMessage(res?.error));
+// ▶ / ⏸ - one button:
+//   reading      -> pause          paused / stopped -> resume
+//   finished     -> start again    nothing loaded   -> read the text field, or the whole page if empty
+$("play").addEventListener("click", async () => {
+  const tabId = await getTabId();
+  switch (state.status) {
+    case "playing":
+      await send({ type: "pause", tabId });
+      break;
+    case "paused":
+    case "stopped":
+      await send({ type: "resume", tabId });
+      break;
+    case "done":
+      if (state.texts.length) { await send({ type: "jump", index: 0, tabId }); break; }
+    // falls through when the list is empty
+    default: {
+      const text = $("pasteText").value.trim();
+      setStatus(text ? "Reading your text…" : "Reading page…");
+      const res = await send(text ? { type: "readText", text, tabId } : { type: "readAll", tabId });
+      if (!res?.ok) {
+        showError(restrictedMessage(res?.error));
+        if (isRestricted(res?.error)) $("pasteText").focus();
+      }
+    }
+  }
   refreshState();
 });
 
@@ -181,14 +198,13 @@ $("readSection").addEventListener("click", async () => {
   window.close(); // let the user pick an element on the page
 });
 
+// ■ Stop - stops reading (and chat watching) and clears the box.
 $("stop").addEventListener("click", async () => {
   await send({ type: "stop", tabId: await getTabId() });
-  refreshState();
-});
-
-$("pause").addEventListener("click", async () => {
-  await send({ type: state.status === "playing" ? "pause" : "resume", tabId: await getTabId() });
-  refreshState();
+  $("pasteText").value = "";
+  saveDraft();
+  await refreshState();
+  if (Date.now() > errorUntil) setStatus("Stopped.");
 });
 
 $("prev").addEventListener("click", () => jump(state.index - 1));
@@ -278,7 +294,7 @@ function renderList() {
   if (!state.texts.length) {
     const empty = document.createElement("div");
     empty.className = "now-empty";
-    empty.textContent = "Nothing is being read. Click a paragraph here to jump to it.";
+    empty.textContent = "Waiting for new chat messages…";
     list.replaceChildren(empty);
     return;
   }
@@ -312,22 +328,31 @@ function statusText() {
       if (!state.speakingHere && state.othersPlaying) return "Waiting for its turn (another tab is reading)…";
       return state.live ? "Reading chat…" : `Reading ${where}…`;
     case "paused": return `Paused (${where}).`;
-    case "stopped": return "Stopped. Click a paragraph or Resume to continue.";
-    case "done": return state.watching ? "Waiting for new chat messages…" : "Finished.";
-    default: return state.watching ? "Waiting for new chat messages…" : "";
+    case "stopped": return `Stopped (${where}). Press ▶ to continue, ■ to clear.`;
+    case "done": return state.watching ? "Waiting for new chat messages…" : "Finished. ▶ reads it again, ■ clears.";
+    default:
+      if (state.watching) return "Waiting for new chat messages…";
+      return $("pasteText").value.trim() ? "▶ reads your text." : "▶ reads the whole page – or paste text first.";
   }
 }
 
 function render() {
+  // Reading mode: there is a list (reading, paused, finished) or a watched chat.
+  // Edit mode: the text field, for pasting.
+  const reading = state.texts.length > 0 || state.watching;
   const active = state.status === "playing" || state.status === "paused" || state.watching;
-  // While something is going on, Stop is the main (pink) button.
-  $("stop").classList.toggle("primary", active);
-  $("readAll").classList.toggle("primary", !active);
 
-  const pause = $("pause");
-  pause.disabled = !state.texts.length;
-  pause.textContent = state.status === "playing" ? "⏸ Pause" : "▶ Resume";
-  if (!state.texts.length) pause.textContent = "⏸ Pause";
+  $("pasteText").hidden = reading;
+  $("nowList").hidden = !reading;
+  $("prev").hidden = $("next").hidden = !reading;
+  $("nowTitle").textContent = reading ? "Now reading" : "Text to read";
+
+  const play = $("play");
+  play.textContent = state.status === "playing" ? "⏸ Pause" : "▶ Play";
+  play.classList.toggle("primary", !active);
+  const stop = $("stop");
+  stop.classList.toggle("primary", active);
+  stop.disabled = !reading && !$("pasteText").value.trim();
 
   $("prev").disabled = state.index <= 0;
   $("next").disabled = state.index < 0 || state.index >= state.texts.length - 1;
@@ -364,14 +389,11 @@ async function refreshState() {
   if (state.status === "playing" || state.status === "paused") return;
   const res = await send({ type: "readSelection", tabId: await getTabId() });
   if (res?.ok) setStatus("Reading selected text…");
-  else if (res?.empty) { if (state.status === "idle") setStatus("No text selected."); }
+  else if (res?.empty) { /* nothing selected: the status line explains ▶ */ }
   else {
     showError(restrictedMessage(res?.error));
-    // Browser-protected page (PDF viewer, store pages): offer the paste box instead.
-    if (isRestricted(res?.error)) {
-      $("pasteBox").open = true;
-      $("pasteText").focus();
-    }
+    // Browser-protected page (PDF viewer, store pages): paste its text into the box instead.
+    if (isRestricted(res?.error)) $("pasteText").focus();
   }
   refreshState();
 })();

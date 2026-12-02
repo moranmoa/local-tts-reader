@@ -444,11 +444,12 @@ const playerApi = {
     takeTurn(tabId); // restarts the current paragraph
   },
 
+  // Stop = stop and clear this tab's list (Pause keeps the place).
   stop(tabId) {
     const p = players.get(tabId);
     if (!p) return;
-    if (p.items.length) p.status = "stopped";
     if (audio.tabId === tabId) interrupt();
+    Object.assign(p, { id: ++listId, items: [], index: -1, status: "idle", live: false });
     schedule();
   },
 

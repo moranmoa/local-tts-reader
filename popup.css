@@ -82,18 +82,6 @@ kbd {
 }
 .touch-only { display: none; }
 
-/* paste text */
-.paste { margin: 0 0 10px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
-.paste summary { cursor: pointer; font-weight: 600; }
-.paste summary .hint { font-weight: normal; }
-.paste textarea {
-  display: block; width: 100%; margin: 8px 0 6px; resize: vertical;
-  font: inherit; padding: 6px; border-radius: 6px;
-  border: 1px solid var(--border); background: var(--panel); color: var(--fg);
-  unicode-bidi: plaintext;
-}
-.paste-actions { display: flex; gap: 6px; }
-
 /* now reading */
 .now { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .now-head {
@@ -112,6 +100,14 @@ kbd {
   padding: 4px;
 }
 .now-empty { color: var(--muted); padding: 10px 6px; font-size: 12px; }
+.now-edit {
+  display: block; width: 100%; min-height: 120px; max-height: 260px; margin: 0;
+  resize: vertical; border: 0; outline: none; padding: 8px;
+  font: inherit; background: var(--panel); color: var(--fg);
+  unicode-bidi: plaintext;
+}
+.now-edit::placeholder { color: var(--muted); }
+.live-option { margin: 2px 0 2px; }
 .now-item {
   padding: 6px 8px;
   border-radius: 5px;
