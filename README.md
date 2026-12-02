@@ -18,6 +18,7 @@ All speech uses **local voices only**. No cloud TTS, no account, and nothing you
 - **Read section:** pick any area of the page. Hover it, use `↑` / `↓` to grow or shrink the highlight, and click. On touch screens, tap the area and use the **Parent** / **Read this** buttons.
 - **Live chat mode:** only new messages are read as they arrive. When the chat is fast, a **backlog** setting keeps only the newest *N* waiting messages, so you stay current.
 - **One box, one Play button:** paste text into the box and press **▶ Play** to read it, or leave the box empty and **▶ Play** reads the whole page. While reading, the box shows the paragraphs: the current one is highlighted, click any paragraph to jump there, **⏮ / ⏭** go back or forward.
+- **Open in a tab:** the **↗** button (or right-click the toolbar icon → *Open Local TTS Reader in a new tab*) opens the reader as a full page, handy for long pasted texts. Reading continues while you browse other tabs.
 - **PDFs and protected pages** (where browsers do not allow extensions to run): paste the text into the box. Line breaks from PDFs are joined back into sentences.
 - **▶ / ⏸** pauses and resumes; **■ Stop** stops and clears the box.
 - **A separate list per tab.** Tabs that read at the same time take turns on the single speech channel.

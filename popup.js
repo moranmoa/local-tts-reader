@@ -28,10 +28,30 @@ function setStatus(text, isError = false) {
   $("status").classList.toggle("error", isError);
 }
 
+// popup.html?tab = opened as a full page in its own tab (↗ button / icon right-click).
+// There, the reading list belongs to this tab, and there is no web page to read.
+const TAB_MODE = new URLSearchParams(location.search).has("tab");
+if (TAB_MODE) {
+  document.body.classList.add("tab-mode");
+  document.title = "Local TTS Reader";
+  $("pasteText").placeholder =
+    "Paste text here and press ▶ Play.\n(Works for PDFs too: select the text, Ctrl+C, paste here.)";
+}
+let ownTabId = null;
+
 async function getTabId() {
+  if (TAB_MODE) {
+    if (ownTabId == null) ownTabId = (await ext.tabs.getCurrent())?.id ?? null;
+    return ownTabId;
+  }
   const [tab] = await ext.tabs.query({ active: true, currentWindow: true });
   return tab?.id;
 }
+
+$("openTab").addEventListener("click", async () => {
+  await ext.tabs.create({ url: ext.runtime.getURL("popup.html?tab") });
+  window.close();
+});
 
 const send = (msg) => ext.runtime.sendMessage(msg);
 
@@ -181,6 +201,11 @@ $("play").addEventListener("click", async () => {
     // falls through when the list is empty
     default: {
       const text = $("pasteText").value.trim();
+      if (TAB_MODE && !text) {
+        showError("Paste some text into the box first.");
+        $("pasteText").focus();
+        break;
+      }
       setStatus(text ? "Reading your text…" : "Reading page…");
       const res = await send(text ? { type: "readText", text, tabId } : { type: "readAll", tabId });
       if (!res?.ok) {
@@ -332,6 +357,7 @@ function statusText() {
     case "done": return state.watching ? "Waiting for new chat messages…" : "Finished. ▶ reads it again, ■ clears.";
     default:
       if (state.watching) return "Waiting for new chat messages…";
+      if (TAB_MODE) return $("pasteText").value.trim() ? "▶ reads your text." : "Paste text into the box and press ▶ Play.";
       return $("pasteText").value.trim() ? "▶ reads your text." : "▶ reads the whole page – or paste text first.";
   }
 }
@@ -387,6 +413,7 @@ async function refreshState() {
   await refreshState();
   setInterval(refreshState, 500);
   if (state.status === "playing" || state.status === "paused") return;
+  if (TAB_MODE) { $("pasteText").focus(); return; } // nothing to select in our own page
   const res = await send({ type: "readSelection", tabId: await getTabId() });
   if (res?.ok) setStatus("Reading selected text…");
   else if (res?.empty) { /* nothing selected: the status line explains ▶ */ }

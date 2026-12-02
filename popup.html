@@ -11,6 +11,7 @@
       <h1>Local TTS Reader</h1>
       <div class="title-actions">
         <button id="warnBtn" class="icon-btn warn-btn" title="A voice is missing – click for details" aria-label="Missing voice" aria-expanded="false" hidden>⚠</button>
+        <button id="openTab" class="icon-btn popup-only" title="Open in a new tab (keeps reading while you browse)" aria-label="Open in a new tab">↗</button>
         <button id="gear" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
       </div>
     </div>
@@ -23,17 +24,17 @@
     <div class="row3">
       <button id="play" class="primary" title="Read the text in the box below, or the whole page if the box is empty">▶ Play</button>
       <button id="stop" title="Stop and clear">■ Stop</button>
-      <button id="readSection">⌖ Read section</button>
+      <button id="readSection" class="page-only">⌖ Read section</button>
     </div>
 
-    <label class="check live-option" title="Read section: read only new messages as they arrive (live chat mode). Off = read the whole section first.">
+    <label class="check live-option page-only" title="Read section: read only new messages as they arrive (live chat mode). Off = read the whole section first.">
       <input type="checkbox" id="liveOnlyNew" />
       <span>Live chat: new only</span>
     </label>
-    <div class="hint section-hint desktop-only">
+    <div class="hint section-hint desktop-only page-only">
       Read section: hover the chat, press <kbd>↑</kbd> / <kbd>↓</kbd> until the whole chat is highlighted, and click.
     </div>
-    <div class="hint section-hint touch-only">
+    <div class="hint section-hint touch-only page-only">
       Read section: tap the chat, then use <b>▲ Parent</b> until the whole chat is highlighted, and tap <b>✓ Read this</b>.
     </div>
 
@@ -49,7 +50,7 @@
         placeholder="Paste text here and press ▶ Play – or leave empty to read the whole page.&#10;(Works for PDFs too: select the text, Ctrl+C, paste here.)"></textarea>
       <div id="nowList" class="now-list" role="list" hidden></div>
     </section>
-    <label class="check now-option" title="Read all: leave out menus, navigation bars and link lists. Turn off if something you want is skipped.">
+    <label class="check now-option page-only" title="Read all: leave out menus, navigation bars and link lists. Turn off if something you want is skipped.">
       <input type="checkbox" id="skipNav" />
       <span>Skip menus &amp; navigation</span>
     </label>

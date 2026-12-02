@@ -69,8 +69,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 4px; }
 
-.check { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; }
-.check input { margin-top: 2px; }
+.check { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.check input { margin: 0; flex: none; }
 .hint { color: var(--muted); font-size: 11px; }
 .section-hint { margin: 2px 2px 10px; }
 kbd {
@@ -90,8 +90,8 @@ kbd {
   border-bottom: 1px solid var(--border);
   background: var(--btn);
 }
-.now-title { font-weight: 600; }
-.position { color: var(--muted); font-size: 11px; margin-right: auto; font-variant-numeric: tabular-nums; }
+.now-title { font-weight: 600; line-height: 1.4; }
+.position { color: var(--muted); margin-right: auto; font-variant-numeric: tabular-nums; } /* same size and line as the title */
 .now-list {
   max-height: 230px;
   min-height: 90px;
@@ -158,3 +158,19 @@ footer { color: var(--muted); font-size: 11px; }
   .desktop-only { display: none; }
   .touch-only { display: block; }
 }
+
+/* Opened in a tab (popup.html?tab): a full page for pasted text */
+body.tab-mode {
+  width: auto;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 20px;
+  font-size: 15px;
+  min-height: 100vh;
+}
+.tab-mode h1 { font-size: 20px; }
+.tab-mode .page-only,
+.tab-mode .popup-only { display: none !important; }
+.tab-mode .row3 { grid-template-columns: repeat(2, minmax(0, 180px)); }
+.tab-mode .now-edit { min-height: 55vh; max-height: none; }
+.tab-mode .now-list { max-height: 65vh; }

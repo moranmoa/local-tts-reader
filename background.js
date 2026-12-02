@@ -731,9 +731,12 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 if (ext.contextMenus) {
   ext.runtime.onInstalled.addListener(() => {
     ext.contextMenus.create({ id: "read-selection", title: "Read selected text aloud", contexts: ["selection"] });
+    // Right-click on the toolbar icon: the reader as a full page in its own tab.
+    ext.contextMenus.create({ id: "open-tab", title: "Open Local TTS Reader in a new tab", contexts: ["action"] });
   });
   ext.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId === "read-selection") queued(() => readText(info.selectionText, tab?.id)).catch(() => {});
+    if (info.menuItemId === "open-tab") ext.tabs.create({ url: ext.runtime.getURL("popup.html?tab") });
   });
 }
 
