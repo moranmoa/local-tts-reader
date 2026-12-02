@@ -59,6 +59,12 @@
       onMessage: { addListener: (fn) => hub.listeners[role === "bg" ? "bg" : role === "content" ? "content" : "popup"].push(fn) },
       onInstalled: stub,
       getURL: (p) => location.origin + "/" + p,
+      getManifest: () => {
+        const x = new XMLHttpRequest();
+        x.open("GET", "/manifest.json", false);
+        x.send();
+        return JSON.parse(x.responseText);
+      },
       getPlatformInfo: async () => ({ os: /Mac/.test(navigator.platform) ? "mac" : /Linux/.test(navigator.platform) ? "linux" : "win" }),
     },
     tabs: {

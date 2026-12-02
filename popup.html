@@ -58,7 +58,30 @@
 
   <!-- settings view (gear) -->
   <section id="settingsView" class="settings" hidden>
-    <button id="back" class="back">← Back</button>
+    <div class="settings-head">
+      <button id="back" class="back">← Back</button>
+      <button id="notesBtn" class="notes-btn" title="What's new in each version" aria-expanded="false">Patch notes <span id="version"></span></button>
+    </div>
+    <!-- newest first -->
+    <div id="notes" class="notes" hidden>
+      <div class="note"><b>0.12.2</b> Patch notes in the settings: the version number, and what changed in each version.</div>
+      <div class="note"><b>0.12.1</b> Chat messages are read without the time stamp in front.</div>
+      <div class="note"><b>0.12.0</b> Read section finds the chat on the page and highlights it; press Enter or ✓ Read this to confirm, or click the page to pick another part.</div>
+      <div class="note"><b>0.11.3</b> Waits for the voice list before speaking, so the first words use the right voice.</div>
+      <div class="note"><b>0.11.2</b> Firefox: middle-click on the toolbar icon opens the reader in its own tab.</div>
+      <div class="note"><b>0.11.1</b> Stop is now Clear; Play / Pause is always the pink button.</div>
+      <div class="note"><b>0.11.0</b> ↗ opens the reader in its own tab, so it keeps reading while you browse.</div>
+      <div class="note"><b>0.10.0</b> One box and one Play button: paste text and press Play, or leave the box empty to read the whole page.</div>
+      <div class="note"><b>0.9.0</b> Paste text to read it (PDFs, protected pages). Firefox reads protected pages from the background.</div>
+      <div class="note"><b>0.8.0</b> A voice for each language, a different voice for each chat user, a short pause between languages.</div>
+      <div class="note"><b>0.7.0</b> Read all skips menus and navigation (checkbox, on by default).</div>
+      <div class="note"><b>0.6.2</b> Help for installing voices on Windows, macOS, Linux, Android and ChromeOS.</div>
+      <div class="note"><b>0.6.1</b> The missing-voice message is hidden behind a yellow ⚠ button.</div>
+      <div class="note"><b>0.6.0</b> A separate reading list for each tab; tabs take turns.</div>
+      <div class="note"><b>0.5.0</b> Now reading panel with Pause, previous / next paragraph and click to jump; settings behind the ⚙ gear.</div>
+      <div class="note"><b>0.4.4</b> Picking a section with the arrow keys works on YouTube.</div>
+      <div class="note"><b>0.4.0</b> Language auto-detection, volume, live chat backlog, Firefox for Android.</div>
+    </div>
 
     <label class="stack">Default voice (local only)
       <select id="voice"></select>

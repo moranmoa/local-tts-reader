@@ -175,6 +175,14 @@ function showSettings(open) {
 $("gear").addEventListener("click", () => showSettings($("mainView").hidden === false));
 $("back").addEventListener("click", () => showSettings(false));
 
+// Patch notes: the version on the button; the notes (newest first) open below it.
+try { $("version").textContent = "v" + ext.runtime.getManifest().version; } catch (_) {}
+$("notesBtn").addEventListener("click", () => {
+  const open = $("notes").hidden;
+  $("notes").hidden = !open;
+  $("notesBtn").setAttribute("aria-expanded", String(open));
+});
+
 // ---------- buttons ----------
 
 let errorUntil = 0; // keep an error message visible for a moment before state updates replace it

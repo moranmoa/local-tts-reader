@@ -124,6 +124,21 @@ kbd {
 /* settings */
 .settings { display: grid; gap: 10px; }
 .back { justify-self: start; padding: 4px 10px; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notes-btn { padding: 2px 8px; font-size: 11px; color: var(--muted); }
+.notes-btn[aria-expanded="true"] { color: var(--fg); border-color: var(--accent); }
+.notes {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11px;
+}
+.notes[hidden] { display: none; }
+.note b { margin-right: 4px; font-variant-numeric: tabular-nums; }
 .settings .stack { display: grid; gap: 4px; color: var(--muted); }
 .lang-voices { display: grid; gap: 6px; }
 .lang-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; color: var(--fg); }
