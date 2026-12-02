@@ -731,14 +731,28 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 if (ext.contextMenus) {
   ext.runtime.onInstalled.addListener(() => {
     ext.contextMenus.create({ id: "read-selection", title: "Read selected text aloud", contexts: ["selection"] });
-    // Right-click on the toolbar icon: the reader as a full page in its own tab.
-    ext.contextMenus.create({ id: "open-tab", title: "Open Local TTS Reader in a new tab", contexts: ["action"] });
+    // Chrome can't tell a middle click on the toolbar icon, so there the full-page reader
+    // is offered on the icon's right-click menu instead (Firefox: middle click, below).
+    if (HAS_EXT_TTS) {
+      ext.contextMenus.create({ id: "open-tab", title: "Open Local TTS Reader in a new tab", contexts: ["action"] });
+    }
   });
   ext.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId === "read-selection") queued(() => readText(info.selectionText, tab?.id)).catch(() => {});
-    if (info.menuItemId === "open-tab") ext.tabs.create({ url: ext.runtime.getURL("popup.html?tab") });
+    if (info.menuItemId === "open-tab") openReaderTab(tab);
   });
 }
+
+// The reader as a full page in its own tab, next to the current one.
+function openReaderTab(tab) {
+  ext.tabs.create({ url: ext.runtime.getURL("popup.html?tab"), index: tab ? tab.index + 1 : undefined });
+}
+
+// Firefox: a middle click on the toolbar icon fires onClicked (button 1) even though the
+// action has a popup; a left click still opens the popup. Chrome never fires it here.
+ext.action?.onClicked.addListener((tab, info) => {
+  if (info?.button === 1) openReaderTab(tab);
+});
 
 ext.commands?.onCommand.addListener(async (command) => {
   const tabId = await activeTabId();
