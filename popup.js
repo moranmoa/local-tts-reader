@@ -223,13 +223,13 @@ $("readSection").addEventListener("click", async () => {
   window.close(); // let the user pick an element on the page
 });
 
-// ■ Stop - stops reading (and chat watching) and clears the box.
+// ✕ Clear - stops reading (and chat watching) and clears the box.
 $("stop").addEventListener("click", async () => {
   await send({ type: "stop", tabId: await getTabId() });
   $("pasteText").value = "";
   saveDraft();
   await refreshState();
-  if (Date.now() > errorUntil) setStatus("Stopped.");
+  if (Date.now() > errorUntil) setStatus("Cleared.");
 });
 
 $("prev").addEventListener("click", () => jump(state.index - 1));
@@ -353,8 +353,8 @@ function statusText() {
       if (!state.speakingHere && state.othersPlaying) return "Waiting for its turn (another tab is reading)…";
       return state.live ? "Reading chat…" : `Reading ${where}…`;
     case "paused": return `Paused (${where}).`;
-    case "stopped": return `Stopped (${where}). Press ▶ to continue, ■ to clear.`;
-    case "done": return state.watching ? "Waiting for new chat messages…" : "Finished. ▶ reads it again, ■ clears.";
+    case "stopped": return `Stopped (${where}). Press ▶ to continue, ✕ Clear to clear.`;
+    case "done": return state.watching ? "Waiting for new chat messages…" : "Finished. ▶ reads it again, ✕ Clear empties the box.";
     default:
       if (state.watching) return "Waiting for new chat messages…";
       if (TAB_MODE) return $("pasteText").value.trim() ? "▶ reads your text." : "Paste text into the box and press ▶ Play.";
@@ -375,9 +375,9 @@ function render() {
 
   const play = $("play");
   play.textContent = state.status === "playing" ? "⏸ Pause" : "▶ Play";
-  play.classList.toggle("primary", !active);
+  play.classList.add("primary"); // Play / Pause is always the main (pink) button
   const stop = $("stop");
-  stop.classList.toggle("primary", active);
+  stop.classList.remove("primary");
   stop.disabled = !reading && !$("pasteText").value.trim();
 
   $("prev").disabled = state.index <= 0;

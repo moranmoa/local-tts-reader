@@ -20,7 +20,7 @@ All speech uses **local voices only**. No cloud TTS, no account, and nothing you
 - **One box, one Play button:** paste text into the box and press **▶ Play** to read it, or leave the box empty and **▶ Play** reads the whole page. While reading, the box shows the paragraphs: the current one is highlighted, click any paragraph to jump there, **⏮ / ⏭** go back or forward.
 - **Open in a tab:** the **↗** button (or right-click the toolbar icon → *Open Local TTS Reader in a new tab*) opens the reader as a full page, handy for long pasted texts. Reading continues while you browse other tabs.
 - **PDFs and protected pages** (where browsers do not allow extensions to run): paste the text into the box. Line breaks from PDFs are joined back into sentences.
-- **▶ / ⏸** pauses and resumes; **■ Stop** stops and clears the box.
+- **▶ / ⏸** pauses and resumes; **✕ Clear** stops reading and clears the box.
 - **A separate list per tab.** Tabs that read at the same time take turns on the single speech channel.
 - **Automatic language detection** for each message, done offline. Mixed text such as an English username followed by a Hebrew message is read with a matching voice for each part.
 - **Skip menus & navigation** (on by default): Read all leaves out menus, navigation bars and link lists. Turn it off if something you want is skipped.
