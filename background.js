@@ -207,11 +207,64 @@ const output = {
     );
   },
 
-  stop(tabId) {
-    if (HAS_EXT_TTS) ext.tts.stop();
-    else if (tabId != null) ext.tabs.sendMessage(tabId, { type: "ttsStop" }, { frameId: 0 }).catch(() => {});
+  // Firefox, when the page itself can't be scripted (PDF viewer, addons.mozilla.org, about:
+  // pages): speak from the background page with its own speechSynthesis.
+  async speakBackground(item, settings, onDone, isCurrent) {
+    const synth = globalThis.speechSynthesis;
+    if (!synth) throw new Error("Speech is not available here.");
+    let voices = synth.getVoices();
+    if (!voices.length) {
+      await new Promise((r) => {
+        synth.addEventListener?.("voiceschanged", r, { once: true });
+        setTimeout(r, 1000);
+      });
+      voices = synth.getVoices();
+    }
+    const local = voices.filter((v) => v.localService).map((v) => ({ name: v.name, lang: v.lang, v }));
+    synth.cancel();
+    keepAlive(true);
+    let i = 0;
+    const speakNext = () => {
+      if (!isCurrent()) return;
+      const part = item.parts[i];
+      const { voice, pitch, missing } = resolveVoice(local, settings, part.lang, item.speaker);
+      if (missing) reportMissingVoice(missing);
+      const u = new SpeechSynthesisUtterance(part.text);
+      if (voice) { u.voice = voice.v; u.lang = voice.lang; }
+      u.rate = settings.rate;
+      u.volume = settings.volume;
+      u.pitch = pitch;
+      u.onend = u.onerror = () => {
+        if (!isCurrent()) return;
+        i++;
+        if (i >= item.parts.length) return onDone();
+        const gap = item.parts[i].lang !== item.parts[i - 1].lang ? LANG_GAP_MS : 0;
+        setTimeout(speakNext, gap);
+      };
+      synth.speak(u);
+    };
+    speakNext();
+  },
+
+  // where: "tab" (Firefox speaks in the page) or "bg" (background page)
+  stop(tabId, where) {
+    if (HAS_EXT_TTS) return ext.tts.stop();
+    if (where === "bg") {
+      try { globalThis.speechSynthesis?.cancel(); } catch (_) {}
+      keepAlive(false);
+    } else if (tabId != null) {
+      ext.tabs.sendMessage(tabId, { type: "ttsStop" }, { frameId: 0 }).catch(() => {});
+    }
   },
 };
+
+// Firefox unloads an idle background page; while it is speaking, make a cheap extension
+// API call now and then so it counts as busy.
+let keepAliveTimer = null;
+function keepAlive(on) {
+  clearInterval(keepAliveTimer);
+  keepAliveTimer = on ? setInterval(() => ext.runtime.getPlatformInfo().catch(() => {}), 20000) : null;
+}
 
 // ---------- players: one per tab, sharing one speech channel ----------
 // Each tab has its own list (paragraphs or chat messages), position and status.
@@ -230,14 +283,14 @@ let listId = 0;                          // every new list gets a new id (popup 
 function getPlayer(tabId) {
   let p = players.get(tabId);
   if (!p) {
-    p = { tabId, id: ++listId, items: [], index: -1, status: "idle", live: false };
+    p = { tabId, id: ++listId, items: [], index: -1, status: "idle", live: false, where: "tab" };
     players.set(tabId, p);
   }
   return p;
 }
 
 function saveState() {
-  const list = [...players.values()].map(({ tabId, id, items, index, status, live }) => ({ tabId, id, items, index, status, live }));
+  const list = [...players.values()].map(({ tabId, id, items, index, status, live, where }) => ({ tabId, id, items, index, status, live, where }));
   ext.storage.session.set({ players: list, listId }).catch(() => {});
 }
 
@@ -259,7 +312,7 @@ function interrupt() {
   const tabId = audio.tabId;
   audio.tabId = null;
   audio.token++;
-  output.stop(tabId);
+  output.stop(tabId, players.get(tabId)?.where);
 }
 
 // Next tab that wants to speak: `prefer` first, otherwise round-robin by tab id.
@@ -277,7 +330,7 @@ async function schedule(prefer) {
   if (audio.tabId != null) return; // channel busy; we'll be called again when it ends
   const tabId = nextTab(prefer);
   saveState();
-  if (tabId == null) return;
+  if (tabId == null) { keepAlive(false); return; } // nothing to read: let the background idle
   const p = players.get(tabId);
   const item = p.items[p.index];
   const token = ++audio.token;
@@ -287,7 +340,9 @@ async function schedule(prefer) {
   if (token !== audio.token) return; // interrupted meanwhile
   const done = () => queued(() => onItemEnd(tabId, token));
   try {
-    if (HAS_EXT_TTS) await output.speakChrome(item, settings, done, () => token === audio.token);
+    const isCurrent = () => token === audio.token;
+    if (HAS_EXT_TTS) await output.speakChrome(item, settings, done, isCurrent);
+    else if (p.where === "bg") await output.speakBackground(item, settings, done, isCurrent);
     else await output.speakFirefox(item, settings, token, tabId);
   } catch (_) {
     if (token === audio.token) {
@@ -328,7 +383,13 @@ const playerApi = {
     if (!items.length) return { ok: false, error: "No text found." };
     const p = getPlayer(tabId);
     Object.assign(p, { id: ++listId, items, index: 0, live, status: "playing" });
-    if (!HAS_EXT_TTS && tabId != null) await injectContent(tabId);
+    if (!HAS_EXT_TTS) {
+      // Firefox speaks inside the page; if the page can't be scripted, from the background.
+      p.where = "bg";
+      if (tabId != null) {
+        try { await injectContent(tabId); p.where = "tab"; } catch (_) {}
+      }
+    }
     if (interrupt) takeTurn(tabId);
     else schedule();
     return { ok: true };
@@ -394,6 +455,7 @@ const playerApi = {
   remove(tabId) {
     if (audio.tabId === tabId) interrupt();
     players.delete(tabId);
+    if (![...players.values()].some((p) => p.where === "bg" && p.status === "playing")) keepAlive(false);
     schedule();
   },
 
@@ -420,9 +482,31 @@ function queued(fn) {
   return run;
 }
 
-async function readText(text, tabId) {
+async function readText(text, tabId, unwrap = false) {
   const { autoLang } = await getSettings();
-  return playerApi.load(tabId, await makeItems(text, autoLang, true));
+  return playerApi.load(tabId, await makeItems(unwrap ? unwrapLines(text) : text, autoLang, true));
+}
+
+// Text copied from a PDF breaks at the end of every printed line. Join a line with the next
+// unless it ends a sentence; blank lines stay paragraph breaks.
+function unwrapLines(text) {
+  return (text || "")
+    .replace(/\r\n?/g, "\n")
+    .split(/\n\s*\n/)
+    .map((para) =>
+      para
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .reduce((out, line) => {
+          if (!out) return line;
+          if (/[.!?:;׃"”»)\]]$/.test(out)) return out + "\n" + line;
+          if (/-$/.test(out) && /^[a-z]/.test(line)) return out.slice(0, -1) + line; // hyphenated word
+          return out + " " + line;
+        }, "")
+    )
+    .filter(Boolean)
+    .join("\n");
 }
 
 // ---------- page access ----------
@@ -546,7 +630,8 @@ ext.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status !== "loading") return;
   setWatching(tabId, false).catch(() => {}); // a reload or navigation removes the watched element
   // Firefox speaks inside the page, so leaving the page ends that tab's reading.
-  if (!HAS_EXT_TTS && players.get(tabId)?.status === "playing") queued(() => playerApi.stop(tabId));
+  const p = players.get(tabId);
+  if (!HAS_EXT_TTS && p?.status === "playing" && p.where === "tab") queued(() => playerApi.stop(tabId));
 });
 ext.tabs.onRemoved.addListener((tabId) => {
   setWatching(tabId, false).catch(() => {});
@@ -569,6 +654,8 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           if (!text.trim()) return sendResponse({ ok: false, empty: true });
           return sendResponse(await queued(() => readText(text, msg.tabId)));
         }
+        case "readText": // pasted in the popup
+          return sendResponse(await queued(() => readText(msg.text || "", msg.tabId ?? null, true)));
         case "readAll": {
           const text = await getPageText(msg.tabId);
           return sendResponse(await queued(() => readText(text, msg.tabId)));

@@ -35,11 +35,30 @@ async function getTabId() {
 
 const send = (msg) => ext.runtime.sendMessage(msg);
 
+function isRestricted(err) {
+  return /cannot be scripted|chrome:\/\/|about:|Cannot access|extensions gallery|Missing host permission|pdf/i.test(err || "");
+}
+
 function restrictedMessage(err) {
-  return /cannot be scripted|chrome:\/\/|about:|Cannot access|extensions gallery|Missing host permission/i.test(err || "")
-    ? "This page can't be read (browser-protected page)."
+  return isRestricted(err)
+    ? "This page can't be read directly (browser-protected page). Paste its text below."
     : err || "Something went wrong.";
 }
+
+// ---------- paste text (PDFs, protected pages) ----------
+
+$("readPasted").addEventListener("click", async () => {
+  const text = $("pasteText").value.trim();
+  if (!text) return showError("Paste some text first.");
+  setStatus("Reading pasted text…");
+  const res = await send({ type: "readText", text, tabId: await getTabId() });
+  if (!res?.ok) showError(res?.error || "Something went wrong.");
+  refreshState();
+});
+$("clearPasted").addEventListener("click", () => {
+  $("pasteText").value = "";
+  $("pasteText").focus();
+});
 
 // ---------- sliders ----------
 
@@ -346,6 +365,13 @@ async function refreshState() {
   const res = await send({ type: "readSelection", tabId: await getTabId() });
   if (res?.ok) setStatus("Reading selected text…");
   else if (res?.empty) { if (state.status === "idle") setStatus("No text selected."); }
-  else showError(restrictedMessage(res?.error));
+  else {
+    showError(restrictedMessage(res?.error));
+    // Browser-protected page (PDF viewer, store pages): offer the paste box instead.
+    if (isRestricted(res?.error)) {
+      $("pasteBox").open = true;
+      $("pasteText").focus();
+    }
+  }
   refreshState();
 })();
