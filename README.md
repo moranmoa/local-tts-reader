@@ -15,7 +15,7 @@ All speech uses **local voices only**. No cloud TTS, no account, and nothing you
 
 - **Read selected text:** select text and click the toolbar icon, use the right-click menu, or press `Alt+Shift+R`.
 - **Read the whole page:** ▶ Play with an empty box reads the main text of the page, paragraph by paragraph.
-- **Read section:** pick any area of the page. Hover it, use `↑` / `↓` to grow or shrink the highlight, and click. On touch screens, tap the area and use the **Parent** / **Read this** buttons.
+- **Read section:** the chat on the page (Twitch, YouTube Live, Kick, or anything that looks like a chat) is found and highlighted automatically; press Enter or **✓ Read this** to confirm. Or pick any area by hand: hover it, use `↑` / `↓` to grow or shrink the highlight, and click. On touch screens, tap the area and use the **Parent** / **Read this** buttons.
 - **Live chat mode:** only new messages are read as they arrive. When the chat is fast, a **backlog** setting keeps only the newest *N* waiting messages, so you stay current.
 - **One box, one Play button:** paste text into the box and press **▶ Play** to read it, or leave the box empty and **▶ Play** reads the whole page. While reading, the box shows the paragraphs: the current one is highlighted, click any paragraph to jump there, **⏮ / ⏭** go back or forward.
 - **Open in a tab:** the **↗** button, a middle click on the toolbar icon in Firefox, or right-click the icon → *Open Local TTS Reader in a new tab* in Chrome opens the reader as a full page, handy for long pasted texts. Reading continues while you browse other tabs.

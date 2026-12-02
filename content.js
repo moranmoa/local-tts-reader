@@ -17,6 +17,8 @@
       .trim();
 
   // ---------------- picker ----------------
+  // First, a chat found on the page is suggested (highlighted with the toolbar); Enter or
+  // "✓ Read this" confirms it, a click on the page switches to picking by hand.
   // Desktop: hover highlights, click reads, ↑/↓ parent/child, Esc cancels.
   // Touch (Firefox for Android): tap highlights, then use the toolbar buttons.
   // With several frames (e.g. YouTube chat iframe) only the frame in use shows its UI.
@@ -70,7 +72,7 @@
     shadow.append(style, barInner);
     document.documentElement.append(box, label, bar);
 
-    const state = { box, label, bar, current: null, history: [], liveOnlyNew, touch: false };
+    const state = { box, label, bar, current: null, history: [], liveOnlyNew, touch: false, suggest: false, leftSuggest: false };
     const childBtn = shadow.querySelector('[data-act="child"]');
 
     const describe = (el) => {
@@ -92,14 +94,17 @@
       state.current = el;
       const r = el.getBoundingClientRect();
       Object.assign(box.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-      label.textContent = state.touch
-        ? `${describe(el)}  —  use the buttons below`
-        : `${describe(el)}  —  ↑ bigger area · ↓ smaller · click: read · Esc: cancel`;
+      label.textContent = state.suggest
+        ? "Chat found  —  Enter or ✓ Read this to confirm · click the page to pick another · Esc: cancel"
+        : state.touch
+          ? `${describe(el)}  —  use the buttons below`
+          : `${describe(el)}  —  ↑ bigger area · ↓ smaller · click: read · Esc: cancel`;
       label.style.display = "block";
       label.style.left = Math.max(0, r.left) + "px";
       label.style.top = (r.top > 24 ? r.top - 22 : Math.min(r.bottom + 2, innerHeight - 22)) + "px";
-      // Toolbar only for touch: with a mouse, moving to the toolbar would re-highlight the page.
-      bar.style.display = state.touch ? "flex" : "none";
+      // Toolbar for touch, and for a suggestion (the highlight then doesn't follow the mouse).
+      // Otherwise, with a mouse, moving to the toolbar would re-highlight the page.
+      bar.style.display = state.touch || state.suggest ? "flex" : "none";
       childBtn.disabled = !state.history.length;
     };
 
@@ -127,18 +132,26 @@
     };
 
     const onMove = (e) => {
-      if (state.touch || ours(e) || !(e.target instanceof Element)) return;
+      if (state.suggest || state.touch || ours(e) || !(e.target instanceof Element)) return;
       if (e.target !== state.current) { state.history = []; highlight(e.target); }
     };
     const onPointerDown = (e) => {
       if (ours(e)) return;
       block(e);
       state.touch = e.pointerType === "touch" || e.pointerType === "pen";
+      if (state.suggest) {
+        // a click on the page = "not this one": pick by hand from here
+        state.suggest = false;
+        state.leftSuggest = true;
+        if (e.target instanceof Element) { state.history = []; highlight(e.target); }
+        return;
+      }
       if (state.touch && e.target instanceof Element) { state.history = []; highlight(e.target); }
     };
     const onClick = (e) => {
       if (ours(e)) return;
       block(e);
+      if (state.leftSuggest) { state.leftSuggest = false; return; } // that click only left the suggestion
       if (!state.touch && state.current) choose(state.current); // touch: tap only highlights
     };
     const onTouchStart = (e) => { if (!ours(e)) e.stopPropagation(); }; // keep page scrolling
@@ -172,6 +185,55 @@
     state.hideUi = hideUi;
     state.applyKey = applyKey;
     picker = state;
+
+    // Offer this frame's best chat candidate; the background shows the best one of all frames.
+    const found = findChatCandidate();
+    if (found) {
+      state.suggestEl = found.el;
+      send({ type: "pickCandidate", token: frameToken, score: found.score });
+    }
+    state.showSuggestion = () => {
+      if (!state.suggestEl?.isConnected) return;
+      state.suggestEl.scrollIntoView?.({ block: "nearest" });
+      state.suggest = true;
+      state.history = [];
+      highlight(state.suggestEl);
+    };
+  }
+
+  // ---------------- chat detection ----------------
+  // Known chat lists first, then the ARIA "log" role chats use, then an element named "*chat*"
+  // that holds many messages.
+  const CHAT_SELECTORS = [
+    ['[data-test-selector="chat-scrollable-area__message-container"]', 100], // Twitch
+    [".chat-scrollable-area__message-container", 100], // Twitch
+    ["yt-live-chat-item-list-renderer #items", 100], // YouTube live chat (iframe)
+    ["#chatroom-messages", 90], // Kick
+    ['[role="log"]', 70],
+  ];
+
+  function isShown(el) {
+    const r = el.getBoundingClientRect();
+    return r.width > 60 && r.height > 60;
+  }
+
+  function findChatCandidate() {
+    for (const [sel, score] of CHAT_SELECTORS) {
+      const el = [...document.querySelectorAll(sel)].find(isShown);
+      if (el) return { el, score };
+    }
+    let best = null;
+    for (const el of document.querySelectorAll('[id*="chat" i], [class*="chat" i]')) {
+      if (!isShown(el)) continue;
+      const n = el.children.length;
+      if (n >= 5 && n > (best?.n || 0)) best = { el, n };
+    }
+    return best ? { el: best.el, score: 40 } : null;
+  }
+
+  // The background chose this frame's candidate: show it as the suggestion.
+  function onPickSuggest(token) {
+    if (picker && token === frameToken) picker.showSuggestion();
   }
 
   function cancelPick() {
@@ -336,6 +398,7 @@
     else if (msg.type === "cancelPick") cancelPick();
     else if (msg.type === "pickFrame") onPickFrame(msg.token);
     else if (msg.type === "pickKey") onPickKey(msg.key);
+    else if (msg.type === "pickSuggest") onPickSuggest(msg.token);
     else if (msg.type === "stopWatch") stopWatch();
     else if (msg.type === "ttsItem" && window === window.top) ttsItem(msg);
     else if (msg.type === "ttsStop" && window === window.top) ttsStop();

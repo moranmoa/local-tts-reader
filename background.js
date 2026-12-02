@@ -644,6 +644,9 @@ async function activeTabId() {
   return tab?.id;
 }
 
+// tabId -> best chat candidate { token, score } while a section pick is starting
+const pickCandidates = new Map();
+
 // ---------- messages ----------
 
 ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -665,8 +668,23 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           await queued(() => playerApi.stop(msg.tabId));
           await setWatching(msg.tabId, false); // starting a new pick stops the old watch
           await injectContent(msg.tabId);
+          // Each frame reports its best chat candidate; shortly after, the best one is suggested.
+          pickCandidates.set(msg.tabId, null);
           await ext.tabs.sendMessage(msg.tabId, { type: "startPick", liveOnlyNew: msg.liveOnlyNew });
+          setTimeout(() => {
+            const best = pickCandidates.get(msg.tabId);
+            pickCandidates.delete(msg.tabId);
+            if (best) ext.tabs.sendMessage(msg.tabId, { type: "pickSuggest", token: best.token }).catch(() => {});
+          }, 400);
           return sendResponse({ ok: true });
+        case "pickCandidate": { // a frame found something that looks like a chat
+          const tabId = sender.tab?.id;
+          const cur = pickCandidates.get(tabId);
+          if (pickCandidates.has(tabId) && (!cur || msg.score > cur.score)) {
+            pickCandidates.set(tabId, { token: msg.token, score: msg.score });
+          }
+          return sendResponse({ ok: true });
+        }
         case "picked":
           await setWatching(sender.tab.id, true);
           // a frame picked an element: cancel the picker in all other frames
