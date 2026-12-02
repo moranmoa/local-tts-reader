@@ -146,11 +146,18 @@ async function partsOf(text, ctx) {
   return parts.length ? parts : [{ text, lang: null }];
 }
 
+// "13:45 user: hi", "4:26:10 PM user: hi" -> "user: hi"
+function stripChatTime(text) {
+  return text.replace(/^\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp]\.?[Mm]\.?)?\s+/, "").trim();
+}
+
 // chunk = true: page text, split into paragraphs. chunk = false: one chat message = one item.
 async function makeItems(text, autoLang, chunk) {
   text = cleanText(text);
   if (!text) return [];
-  const pieces = chunk ? chunkText(text) : [text.replace(/\n+/g, " ")];
+  // chat message: one line, without the time stamp in front ("13:45 user: hi" -> "user: hi")
+  const pieces = chunk ? chunkText(text) : [stripChatTime(text.replace(/\n+/g, " "))];
+  if (!pieces[0]) return [];
   const ctx = { autoLang, hasKana: /[぀-ヿ]/.test(text), latinLang: null };
   if (autoLang) {
     // Language for Latin-script parts, detected on all Latin text (short parts are unreliable).
