@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sample page</title>
+  <script src="/demo/shim.js" data-role="content"></script>
+  <style>
+    body { margin: 0; font: 15px/1.6 Georgia, serif; color: #222; background: #fff; display: grid; grid-template-columns: 1fr 260px; grid-template-rows: auto 1fr; height: 100vh; }
+    header.site { grid-column: 1 / -1; display: flex; gap: 14px; padding: 10px 18px; background: #24292f; font: 13px system-ui, sans-serif; }
+    header.site a { color: #fff; text-decoration: none; }
+    main { padding: 18px 24px; }
+    nav.tabs { display: flex; gap: 12px; font: 12px system-ui, sans-serif; margin-bottom: 8px; }
+    nav.tabs a { color: #0645ad; }
+    h1 { font-size: 26px; margin: 4px 0 10px; }
+    .he { direction: rtl; }
+    aside.chat { border-left: 1px solid #ddd; display: flex; flex-direction: column; font: 13px system-ui, sans-serif; }
+    aside.chat h2 { font-size: 13px; margin: 0; padding: 10px; border-bottom: 1px solid #ddd; }
+    #chat { flex: 1; overflow-y: auto; padding: 6px 10px; }
+    #chat .msg { padding: 3px 0; }
+    #chat b { color: #9146ff; }
+  </style>
+</head>
+<body>
+  <header class="site"><a href="#">Home</a><a href="#">News</a><a href="#">Sport</a><a href="#">Log in</a></header>
+  <main>
+    <nav class="tabs"><a href="#">Article</a><a href="#">Talk</a><a href="#">Read</a><a href="#">Edit</a><a href="#">View history</a></nav>
+    <article>
+      <h1>Reading the web out loud</h1>
+      <p>Text-to-speech turns written words into spoken audio. Modern operating systems ship with good offline voices, so a browser extension can read pages aloud without sending anything to a server.</p>
+      <p>This sample page has a short article and a live chat on the right. Try <b>▶ Play</b> with an empty box to read the article, or select a sentence first. Menus and the tab bar above are skipped when "Skip menus &amp; navigation" is on.</p>
+      <p class="he">זוהי פסקה בעברית לבדיקת זיהוי השפה. אם מותקן קול עברי, היא תוקרא בו.</p>
+      <p>Mixed text works too: Moran said שלום לכולם before the stream started.</p>
+    </article>
+  </main>
+  <aside class="chat">
+    <h2>Live chat (simulated)</h2>
+    <div id="chat"></div>
+  </aside>
+  <script>
+    // A fake live chat: a new message every 3 seconds.
+    const MESSAGES = [
+      ["UnDadFeated", "Stock price talks, was down 49 percent"],
+      ["Arakki", "I thought you were just advocating for AI legislation"],
+      ["donoJay", "Holy"],
+      ["מורן", "שלום לכולם, מה קורה?"],
+      ["FreshestEve", "nobody can predict market manipulation"],
+      ["YOPOFARMER", "you were supposed to buy the dip"],
+      ["Kecho579", "always buy the dip"],
+      ["דני", "איזה משחק מעולה"],
+    ];
+    const chat = document.getElementById("chat");
+    let n = 0;
+    const add = () => {
+      const [user, text] = MESSAGES[n++ % MESSAGES.length];
+      const d = new Date();
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} <b></b>: <span></span>`;
+      div.querySelector("b").textContent = user;
+      div.querySelector("span").textContent = text;
+      chat.append(div);
+      chat.scrollTop = chat.scrollHeight;
+    };
+    for (let i = 0; i < 4; i++) add();
+    setInterval(add, 3000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Local TTS Reader demo</title>
+  <style>
+    :root { --bg: #f3f3f6; --fg: #1d1d1f; --muted: #6b6b70; --border: #d9d9de; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --bg: #151518; --fg: #e8e8ea; --muted: #a0a0a8; --border: #3c3c42; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+    header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+    header b { font-size: 15px; }
+    header span { color: var(--muted); }
+    .layout { display: flex; gap: 16px; padding: 16px; align-items: flex-start; flex-wrap: wrap; }
+    #page { flex: 1 1 480px; min-width: 300px; height: calc(100vh - 90px); min-height: 520px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .popup-wrap { flex: 0 0 390px; max-width: 100%; }
+    .popup-wrap p { margin: 0 0 6px; color: var(--muted); }
+    #popup { width: 390px; max-width: 100%; height: 600px; border: 1px solid var(--border); border-radius: 12px; background: #202124; }
+    #bg { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <b>Local TTS Reader – demo</b>
+    <span>The real extension files running in this tab (Chrome code path, local voices). Toolbar icon, right-click menu and keyboard shortcuts don't exist here.</span>
+  </header>
+  <script>
+    // Hub shared by the frames (see shim.js).
+    window.__ttsHub = {
+      listeners: { bg: [], content: [], popup: [] },
+      storage: { sync: {}, local: {}, session: {} },
+      storageListeners: [],
+      pageWindow: () => document.getElementById("page").contentWindow,
+    };
+  </script>
+  <div class="layout">
+    <div class="popup-wrap">
+      <p>Extension popup ↓</p>
+      <iframe id="popup" title="Extension popup"></iframe>
+    </div>
+    <iframe id="page" src="page.html" title="Sample web page"></iframe>
+  </div>
+  <iframe id="bg" src="background.html" title="Extension background"></iframe>
+  <script>
+    // Open the popup once the background is listening (like a real browser).
+    const waitBg = setInterval(() => {
+      if (window.__ttsHub.listeners.bg.length) {
+        clearInterval(waitBg);
+        document.getElementById("popup").src = "/popup.html";
+      }
+    }, 50);
+  </script>
+</body>
+</html>

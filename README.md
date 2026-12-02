@@ -81,3 +81,11 @@ Local TTS Reader does not collect, store, or transmit any personal data. Page te
 ## License
 
 Copyright © 2026. All rights reserved.
+
+## Try it without installing (demo)
+
+```sh
+node tools/dev-server.mjs
+```
+
+Then open http://localhost:8765/demo/ – the real popup, background and content script run in one tab next to a sample article and a simulated live chat. The `chrome.*` API is replaced by a small shim (`demo/shim.js`); the toolbar icon, right-click menu and shortcuts don't exist there.

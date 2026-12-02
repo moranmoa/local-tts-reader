@@ -286,10 +286,22 @@
     speechSynthesis.cancel();
   }
 
+  // Some browsers load the voice list a moment after the page: wait for it (max 1.5 s).
+  function voicesReady() {
+    if (pageVoices().length) return Promise.resolve();
+    return new Promise((resolve) => {
+      speechSynthesis.addEventListener("voiceschanged", resolve, { once: true });
+      speechSynthesis.getVoices();
+      setTimeout(resolve, 1500);
+    });
+  }
+
   // Parts are spoken one after another, with a short pause when the language changes.
-  function ttsItem({ parts, speaker, settings, token, gap }) {
+  async function ttsItem({ parts, speaker, settings, token, gap }) {
     ttsStop();
     speech.token = token;
+    await voicesReady();
+    if (speech.token !== token) return; // stopped or replaced while waiting
     const voices = pageVoices();
     let i = 0;
     const speakNext = () => {
