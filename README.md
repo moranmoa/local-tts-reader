@@ -9,7 +9,7 @@ All speech uses **local voices only**. No cloud TTS, no account, and nothing you
 ## Install
 
 - **Firefox** (desktop and Android): [Get it on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/local-tts-reader/)
-- **Chrome:** *coming soon*
+- **Chrome** (and Edge, Brave, Opera): [Get it on the Chrome Web Store](https://chromewebstore.google.com/detail/inocimkdcpoahcnpjemnnmjbgabmcako)
 
 ## Features
 
