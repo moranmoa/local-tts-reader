@@ -1,8 +1,8 @@
-param([string]$OutDir)
+param([string]$OutDir, [int[]]$Sizes = @(16, 32, 48, 128))
 Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
-foreach ($size in 16, 32, 48, 128) {
+foreach ($size in $Sizes) {
   $S = 512.0
   $bmp = New-Object System.Drawing.Bitmap $size, $size
   $g = [System.Drawing.Graphics]::FromImage($bmp)
