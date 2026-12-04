@@ -68,3 +68,46 @@ function resolveVoice(voices, s, lang, speaker) {
   }
   return { voice, pitch, missing };
 }
+
+// ---------- broken Hebrew from old programs and PDFs ----------
+// Text from some programs and PDFs arrives as Windows-1255 bytes read as Latin-1 ("ùìåí"
+// instead of "שלום"), and/or in visual order (each line stored right-to-left reversed).
+// Both are fixed here; other text is returned unchanged.
+
+
+function looksLikeLatinHebrew(text) {
+  const words = text.match(/[à-ú'"]*[à-ú][à-ú'"]*/g) || [];
+  // Words made only of à..ú (not French "été", which has a "t") of 2+ letters
+  const whole = (text.match(/(^|[^A-Za-zÀ-ÿ])[à-ú]{2,}(?=$|[^A-Za-zÀ-ÿ])/g) || []).length;
+  return whole >= 3 && whole * 2 >= words.length && !/[֐-׿]/.test(text);
+}
+
+// Final letters (ך ם ן ף ץ) end words. If they mostly start words, the text is in visual order.
+function isVisualHebrew(text) {
+  let start = 0, end = 0;
+  for (const w of text.match(/[א-ת]{2,}/g) || []) {
+    if (/^[ךםןףץ]/.test(w)) start++;
+    if (/[ךםןףץ]$/.test(w)) end++;
+  }
+  return start > end;
+}
+
+function reverseVisualLine(line) {
+  if (!/[א-ת]/.test(line)) return line;
+  const flip = { "(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{", "<": ">", ">": "<" };
+  return [...line]
+    .reverse()
+    .map((c) => flip[c] || c)
+    .join("")
+    // numbers and Latin words were reversed with the line: turn them back
+    .replace(/[A-Za-z0-9%]+(?:[.,:\/][A-Za-z0-9%]+)*/g, (m) => [...m].reverse().join(""));
+}
+
+function fixHebrewText(text) {
+  let out = text;
+  if (looksLikeLatinHebrew(out)) {
+    out = out.replace(/[à-ú]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xe0 + 0x5d0));
+  }
+  if (isVisualHebrew(out)) out = out.split("\n").map(reverseVisualLine).join("\n");
+  return out;
+}

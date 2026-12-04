@@ -74,6 +74,17 @@ function saveDraft() {
   try { localStorage.setItem(DRAFT_KEY, $("pasteText").value); } catch (_) {}
 }
 $("pasteText").addEventListener("input", () => { saveDraft(); render(); });
+// Broken Hebrew (Latin letters, or reversed lines) from old programs and PDFs is fixed on paste.
+$("pasteText").addEventListener("paste", (e) => {
+  const text = e.clipboardData?.getData("text/plain");
+  if (!text) return;
+  const fixed = fixHebrewText(text);
+  if (fixed === text) return;
+  e.preventDefault();
+  const box = $("pasteText");
+  box.setRangeText(fixed, box.selectionStart, box.selectionEnd, "end");
+  box.dispatchEvent(new Event("input"));
+});
 
 // ---------- sliders ----------
 
