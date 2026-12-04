@@ -733,7 +733,7 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           await queued(() => stopAll(msg.tabId));
           return sendResponse({ ok: true });
         case "pickFrame": // a frame started highlighting: tell the others to hide their picker UI
-          ext.tabs.sendMessage(sender.tab.id, { type: "pickFrame", token: msg.token }).catch(() => {});
+          ext.tabs.sendMessage(sender.tab.id, { type: "pickFrame", token: msg.token, leftSuggest: msg.leftSuggest }).catch(() => {});
           return sendResponse({ ok: true });
         case "pickKey": // arrow/Enter/Escape pressed in a frame that doesn't hold the highlight
           ext.tabs.sendMessage(sender.tab.id, { type: "pickKey", key: msg.key }).catch(() => {});

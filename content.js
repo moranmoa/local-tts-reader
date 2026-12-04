@@ -62,7 +62,7 @@
       button:disabled { opacity: .4; cursor: default; }`;
     const barInner = document.createElement("div");
     barInner.className = "bar";
-    for (const [act, text] of [["parent", "▲ Parent"], ["child", "▼ Child"], ["read", "✓ Read this"], ["cancel", "✕ Cancel"]]) {
+    for (const [act, text] of [["deselect", "◌ Deselect"], ["parent", "▲ Parent"], ["child", "▼ Child"], ["read", "✓ Read this"], ["cancel", "✕ Cancel"]]) {
       const b = document.createElement("button");
       b.dataset.act = act;
       b.textContent = text;
@@ -74,6 +74,10 @@
 
     const state = { box, label, bar, current: null, history: [], liveOnlyNew, touch: false, suggest: false, leftSuggest: false };
     const childBtn = shadow.querySelector('[data-act="child"]');
+    const deselectBtn = shadow.querySelector('[data-act="deselect"]');
+    // Deselect only with a mouse: it lets the highlight follow the pointer again. On touch,
+    // tapping another part of the page already does that.
+    const coarse = matchMedia("(pointer: coarse)").matches;
 
     const describe = (el) => {
       let s = el.tagName.toLowerCase();
@@ -90,12 +94,14 @@
 
     const highlight = (el) => {
       if (!el) return hideUi();
-      if (!state.current) send({ type: "pickFrame", token: frameToken }); // this frame is now in use
+      if (!state.current) send({ type: "pickFrame", token: frameToken, leftSuggest: !state.suggest }); // this frame is now in use
       state.current = el;
       const r = el.getBoundingClientRect();
       Object.assign(box.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
       label.textContent = state.suggest
-        ? "Chat found  —  Enter or ✓ Read this to confirm · click the page to pick another · Esc: cancel"
+        ? (state.touch || coarse
+            ? "Chat found  —  tap ✓ Read this, or tap another part of the page"
+            : "Chat found  —  Enter or ✓ Read this to confirm · Deselect or click the page to pick another · Esc: cancel")
         : state.touch
           ? `${describe(el)}  —  use the buttons below`
           : `${describe(el)}  —  ↑ bigger area · ↓ smaller · click: read · Esc: cancel`;
@@ -106,6 +112,7 @@
       // Otherwise, with a mouse, moving to the toolbar would re-highlight the page.
       bar.style.display = state.touch || state.suggest ? "flex" : "none";
       childBtn.disabled = !state.history.length;
+      deselectBtn.style.display = state.suggest && !state.touch && !coarse ? "" : "none";
     };
 
     const toParent = () => {
@@ -116,6 +123,13 @@
       }
     };
     const toChild = () => { if (state.history.length) highlight(state.history.pop()); };
+    // Leave the suggestion: nothing highlighted, and the mouse highlights again in every frame.
+    const deselect = () => {
+      state.suggest = false;
+      state.history = [];
+      hideUi();
+      send({ type: "pickFrame", token: frameToken, leftSuggest: true });
+    };
 
     shadow.addEventListener("click", (e) => {
       const act = e.target.closest?.("button")?.dataset.act;
@@ -123,6 +137,7 @@
       else if (act === "child") toChild();
       else if (act === "read" && state.current) choose(state.current);
       else if (act === "cancel") cancelPick();
+      else if (act === "deselect") deselect();
     });
 
     const ours = (e) => e.target === bar || e.target === box || e.target === label;
@@ -202,38 +217,84 @@
   }
 
   // ---------------- chat detection ----------------
-  // Known chat lists first, then the ARIA "log" role chats use, then an element named "*chat*"
-  // that holds many messages.
+  // Known chat lists first, then ARIA roles chats use, then any scrolling list of many similar
+  // short items inside something named chat / comment / message.
   const CHAT_SELECTORS = [
     ['[data-test-selector="chat-scrollable-area__message-container"]', 100], // Twitch
     [".chat-scrollable-area__message-container", 100], // Twitch
     ["yt-live-chat-item-list-renderer #items", 100], // YouTube live chat (iframe)
     ["#chatroom-messages", 90], // Kick
+    ["#chat-history-list", 90], // Rumble
+    ["#chat-items", 90], // Bilibili live
+    ["#chat_area", 90], // SOOP (AfreecaTV)
+    ['[class*="live_chatting_list_wrapper"]', 90], // Chzzk
+    ['[data-e2e="chat-room"] [class*="ItemContainer" i]', 85], // TikTok LIVE
+    ['[class*="chat-list" i][class*="scroll" i]', 80], // Trovo and others
     ['[role="log"]', 70],
+    ['[aria-live="polite"][class*="chat" i], [aria-live="polite"][id*="chat" i]', 65],
   ];
+  const CHAT_HINT = /chat|comment|message|messages|live/i;
 
   function isShown(el) {
     const r = el.getBoundingClientRect();
     return r.width > 60 && r.height > 60;
   }
 
+  function hintOf(el) {
+    for (let n = el, i = 0; n && n !== document.body && i < 5; n = n.parentElement, i++) {
+      const id = n.id || "";
+      const cls = typeof n.className === "string" ? n.className : "";
+      const extra = (n.getAttribute("data-e2e") || "") + " " + (n.getAttribute("aria-label") || "") + " " + (n.getAttribute("data-testid") || "");
+      if (CHAT_HINT.test(id + " " + cls + " " + extra)) return true;
+    }
+    return false;
+  }
+
+  function scrollsNearby(el) {
+    for (let n = el, i = 0; n && n !== document.body && i < 4; n = n.parentElement, i++) {
+      if (n.scrollHeight > n.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
+    }
+    return false;
+  }
+
+  // Chat messages are siblings that look alike (same tag and first class) and are short.
+  function messageScore(el) {
+    const kids = [...el.children].filter((c) => !/^(SCRIPT|STYLE|TEMPLATE)$/.test(c.tagName));
+    if (kids.length < 5) return 0;
+    const sig = (c) => c.tagName + "." + (typeof c.className === "string" ? c.className.trim().split(/s+/)[0] : "");
+    const counts = new Map();
+    for (const c of kids) counts.set(sig(c), (counts.get(sig(c)) || 0) + 1);
+    const same = Math.max(...counts.values()) / kids.length;
+    if (same < 0.6) return 0;
+    const avg = kids.reduce((n, c) => n + (c.textContent || "").trim().length, 0) / kids.length;
+    if (avg < 2 || avg > 400) return 0;
+    return kids.length;
+  }
+
   function findChatCandidate() {
     for (const [sel, score] of CHAT_SELECTORS) {
-      const el = [...document.querySelectorAll(sel)].find(isShown);
+      let el = null;
+      try { el = [...document.querySelectorAll(sel)].find(isShown); } catch (_) {}
       if (el) return { el, score };
     }
     let best = null;
-    for (const el of document.querySelectorAll('[id*="chat" i], [class*="chat" i]')) {
-      if (!isShown(el)) continue;
-      const n = el.children.length;
-      if (n >= 5 && n > (best?.n || 0)) best = { el, n };
+    for (const el of document.querySelectorAll("div, ul, ol, section")) {
+      if (el.childElementCount < 5 || !hintOf(el) || !isShown(el)) continue;
+      const n = messageScore(el);
+      if (!n) continue;
+      const score = scrollsNearby(el) ? 50 : 40;
+      if (!best || score > best.score || (score === best.score && n > best.n)) best = { el, n, score };
     }
-    return best ? { el: best.el, score: 40 } : null;
+    return best ? { el: best.el, score: best.score } : null;
   }
 
-  // The background chose this frame's candidate: show it as the suggestion.
+  // The background chose the best candidate of all frames. That frame shows it; in every frame
+  // the mouse then stops highlighting until a click (YouTube's chat is an iframe, so moving
+  // over the rest of the page would otherwise take the highlight away from it).
   function onPickSuggest(token) {
-    if (picker && token === frameToken) picker.showSuggestion();
+    if (!picker) return;
+    if (token === frameToken) picker.showSuggestion();
+    else picker.suggest = true;
   }
 
   function cancelPick() {
@@ -246,8 +307,11 @@
   }
 
   // Another frame started being used: hide this frame's highlight and toolbar.
-  function onPickFrame(token) {
-    if (picker && token !== frameToken) picker.hideUi();
+  // If that was a click away from the suggestion, the mouse highlights here again too.
+  function onPickFrame(token, leftSuggest) {
+    if (!picker || token === frameToken) return;
+    picker.hideUi();
+    if (leftSuggest) picker.suggest = false;
   }
 
   const PICK_KEYS = ["ArrowUp", "ArrowDown", "Enter", "Escape"];
@@ -396,7 +460,7 @@
   ext.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === "startPick") { stopWatch(); startPick(msg.liveOnlyNew !== false); }
     else if (msg.type === "cancelPick") cancelPick();
-    else if (msg.type === "pickFrame") onPickFrame(msg.token);
+    else if (msg.type === "pickFrame") onPickFrame(msg.token, msg.leftSuggest);
     else if (msg.type === "pickKey") onPickKey(msg.key);
     else if (msg.type === "pickSuggest") onPickSuggest(msg.token);
     else if (msg.type === "stopWatch") stopWatch();
