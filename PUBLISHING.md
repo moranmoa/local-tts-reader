@@ -10,6 +10,18 @@ node build.mjs
 
 בכל עדכון: מעלים את `version` ב-[manifest.json](manifest.json) ובונים מחדש. החנויות לא מקבלות אותה גרסה פעמיים.
 
+## עדכון גרסה — תזכורת זריזה
+
+| חנות | קובץ | איפה לוחצים |
+|---|---|---|
+| **Firefox** (AMO) | `dist/local-tts-reader-firefox-<version>.zip` | My Add-ons → Local TTS Reader → **Upload New Version** → מעלים → Release Notes + Notes to Reviewer → **Submit Version** |
+| **Chrome** | `dist/local-tts-reader-chrome-<version>.zip` | לוחצים על שם התוסף → **חבילה** → **העלאת חבילה חדשה** → **שליחה לבדיקה** |
+| **Edge** | אותו zip של Chrome | Edge → Local TTS Reader → **Packages** → **Replace** → **Continue** → **Publish** + Notes for certification |
+
+- אין צורך לשנות את דף החנות או את הפרטיות, אלא אם נוספו הרשאות.
+- זמני בדיקה: Firefox כמה דקות עד יום, Chrome שעות עד יומיים, Edge עד 7 ימי עבודה.
+- ב-Edge אי אפשר להגיש גרסה חדשה כל עוד הקודמת **In review** (או מחכים, או **Cancel submission**).
+
 ## 1. בדיקה מקומית לפני פרסום
 **Chrome:** `chrome://extensions` → Developer mode → Load unpacked → התיקייה הראשית (או `dist/chrome`).
 
