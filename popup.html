@@ -22,7 +22,7 @@
   <!-- main view -->
   <main id="mainView">
     <div class="row3">
-      <button id="play" class="primary" title="Read the text in the box below, or the whole page if the box is empty">▶ Play</button>
+      <button id="play" class="primary" title="Read the text in the box below; if it is empty, the text selected on the page, or else the whole page">▶ Play</button>
       <button id="stop" title="Stop reading and clear the box">✕ Clear</button>
       <button id="readSection" class="page-only">⌖ Read section</button>
     </div>
@@ -47,7 +47,7 @@
         <button id="next" class="icon-btn" title="Next paragraph" aria-label="Next paragraph" hidden>⏭</button>
       </div>
       <textarea id="pasteText" class="now-edit" rows="6"
-        placeholder="Paste text here and press ▶ Play – or leave empty to read the whole page.&#10;(Works for PDFs too: select the text, Ctrl+C, paste here.)"></textarea>
+        placeholder="Paste text here and press ▶ Play – or leave empty to read the selected text or the whole page.&#10;(Works for PDFs too: select the text, Ctrl+C, paste here.)"></textarea>
       <div id="nowList" class="now-list" role="list" hidden></div>
     </section>
     <label class="check now-option page-only" title="Read all: leave out menus, navigation bars and link lists. Turn off if something you want is skipped.">
@@ -64,6 +64,7 @@
     </div>
     <!-- newest first -->
     <div id="notes" class="notes" hidden>
+      <div class="note"><b>0.12.5</b> ▶ Play reads the text selected on the page when the box is empty, so after Clear you can hear the selection again. With nothing selected it still reads the whole page.</div>
       <div class="note"><b>0.12.4</b> Read section finds chats on more sites (Kick, Rumble, TikTok LIVE, Bilibili, SOOP, Chzzk, Trovo and others with a chat list). A found chat stays highlighted until you confirm or click elsewhere, also on YouTube; ◌ Deselect lets you pick by hovering.</div>
       <div class="note"><b>0.12.3</b> Pasted Hebrew that shows up as Latin letters (àáâ…) or with reversed lines, from old programs and some PDFs, is fixed in the box.</div>
       <div class="note"><b>0.12.2</b> Patch notes in the settings: the version number, and what changed in each version.</div>

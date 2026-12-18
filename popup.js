@@ -204,7 +204,8 @@ function showError(text) {
 
 // ▶ / ⏸ - one button:
 //   reading      -> pause          paused / stopped -> resume
-//   finished     -> start again    nothing loaded   -> read the text field, or the whole page if empty
+//   finished / nothing loaded -> the text field; else text selected on the page; else start the
+//   finished list again; else the whole page
 $("play").addEventListener("click", async () => {
   const tabId = await getTabId();
   switch (state.status) {
@@ -215,11 +216,15 @@ $("play").addEventListener("click", async () => {
     case "stopped":
       await send({ type: "resume", tabId });
       break;
-    case "done":
-      if (state.texts.length) { await send({ type: "jump", index: 0, tabId }); break; }
-    // falls through when the list is empty
     default: {
       const text = $("pasteText").value.trim();
+      // Selected text wins over the whole page, so a selection can be heard again after Clear.
+      if (!text && !TAB_MODE) {
+        setStatus("Reading selection…");
+        const sel = await send({ type: "readSelection", tabId });
+        if (sel?.ok) break;
+      }
+      if (state.status === "done" && state.texts.length) { await send({ type: "jump", index: 0, tabId }); break; }
       if (TAB_MODE && !text) {
         showError("Paste some text into the box first.");
         $("pasteText").focus();
@@ -377,7 +382,7 @@ function statusText() {
     default:
       if (state.watching) return "Waiting for new chat messages…";
       if (TAB_MODE) return $("pasteText").value.trim() ? "▶ reads your text." : "Paste text into the box and press ▶ Play.";
-      return $("pasteText").value.trim() ? "▶ reads your text." : "▶ reads the whole page – or paste text first.";
+      return $("pasteText").value.trim() ? "▶ reads your text." : "▶ reads the selected text or the whole page.";
   }
 }
 
